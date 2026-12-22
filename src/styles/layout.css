@@ -209,6 +209,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
   min-width: 0;
   white-space: nowrap;
 }
@@ -268,6 +269,38 @@
 @media (min-width: 60rem) {
   .nav-links {
     display: flex;
+  }
+}
+
+/* Tamil labels are wider: tighten spacing and collapse to drawer below 1200px */
+[lang='ta'] .nav-links {
+  display: none;
+  gap: var(--space-3);
+}
+
+[lang='ta'] .nav-links__btn {
+  font-size: 0.82rem;
+}
+
+[lang='ta'] .nav-account-btn,
+[lang='ta'] .nav-quote-btn {
+  font-size: 0.8rem;
+  padding-inline: var(--space-3);
+}
+
+@media (min-width: 75rem) {
+  [lang='ta'] .nav-links {
+    display: flex;
+  }
+
+  [lang='ta'] .menu-toggle {
+    display: none;
+  }
+}
+
+@media (min-width: 60rem) and (max-width: 74.99rem) {
+  [lang='ta'] .menu-toggle {
+    display: inline-flex;
   }
 }
 

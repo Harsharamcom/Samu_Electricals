@@ -147,7 +147,7 @@ export const copy = {
       brands: 'பிராண்டுகள்',
       planner: 'பட்டியல்',
       services: 'சேவைகள்',
-      about: 'எங்களைப் பற்றி',
+      about: 'பற்றி',
       contact: 'தொடர்பு',
       quote: 'கொட்டேஷன்',
     },
