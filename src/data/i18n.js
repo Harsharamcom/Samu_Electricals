@@ -278,7 +278,7 @@ export const copy = {
     mobileBar: {
       call: 'அழைக்க',
       whatsapp: 'WhatsApp',
-      quote: 'கொட்டேஷன்',
+      quote: 'விலை',
     },
   },
 };

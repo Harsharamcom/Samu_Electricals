@@ -195,15 +195,7 @@
   gap: var(--space-3);
 }
 
-.lang-toggle--top {
-  display: none;
-}
-
-@media (min-width: 23rem) {
-  .lang-toggle--top {
-    display: inline-flex;
-  }
-}
+/* lang-toggle--top visibility declared below .lang-toggle so cascade wins */
 
 .brand-mark {
   display: inline-flex;
@@ -347,6 +339,16 @@
   cursor: pointer;
 }
 
+.lang-toggle--top {
+  display: none;
+}
+
+@media (min-width: 23rem) {
+  .lang-toggle--top {
+    display: inline-flex;
+  }
+}
+
 .lang-toggle:hover {
   background-color: var(--color-paper-2);
 }
@@ -445,6 +447,12 @@
   line-height: 1.04;
   letter-spacing: -0.025em;
   max-width: 15ch;
+}
+
+[lang='ta'] .hero__title {
+  font-size: clamp(1.65rem, 3.6vw, 3rem);
+  line-height: 1.18;
+  overflow-wrap: break-word;
 }
 
 .hero__lede {
@@ -1472,11 +1480,11 @@
   background-color: var(--color-surface);
   color: var(--color-charcoal);
   border-radius: var(--radius-md);
-  padding: var(--space-6);
+  padding: var(--space-5);
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .panel-head {
@@ -1535,7 +1543,8 @@
 
 .spec-img {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
+  max-height: 15rem;
   object-fit: cover;
   border-radius: var(--radius-sm);
 }
