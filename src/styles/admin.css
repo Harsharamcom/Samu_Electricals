@@ -82,6 +82,11 @@
   padding-right: 3rem;
 }
 
+.admin-pw-wrap .field-input::-ms-reveal,
+.admin-pw-wrap .field-input::-ms-clear {
+  display: none;
+}
+
 .admin-pw-btn {
   position: absolute;
   right: 0;
