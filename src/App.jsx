@@ -1,143 +1,240 @@
-import React, { useState } from 'react';
-import { SeoManager } from './components/SeoManager';
-import { TopHeader } from './components/TopHeader';
-import { Navbar } from './components/Navbar';
+import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { copy } from './data/i18n';
+import { auth, isFirebaseConfigured } from './services/firebase';
+import {
+  DEFAULT_STORE_SETTINGS,
+  subscribeStoreSettings,
+  getUserProfile,
+  checkAdminAccess,
+} from './services/storeService';
+import { subscribeCatalog } from './services/catalogService';
+import {
+  categories as defaultCategories,
+  products as defaultProducts,
+  brands as defaultBrands,
+} from './data/catalog';
+import { SeoSchema } from './components/SeoSchema';
+import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import { TrustBar } from './components/TrustBar';
-import { About } from './components/About';
-import { Categories } from './components/Categories';
-import { Brands } from './components/Brands';
-import { FeaturedProducts } from './components/FeaturedProducts';
-import { WhyChooseUs } from './components/WhyChooseUs';
-import { Services } from './components/Services';
-import { ProductEnquiry } from './components/ProductEnquiry';
-import { FAQ } from './components/FAQ';
-import { Contact } from './components/Contact';
-import { Footer } from './components/Footer';
-import { FloatingMobileCTA } from './components/FloatingMobileCTA';
-import { LegalModal } from './components/LegalModal';
-import { QuoteListDrawer } from './components/QuoteListDrawer';
+import { CatalogSection } from './components/CatalogSection';
+import { ChecklistPlanner } from './components/ChecklistPlanner';
+import { BrandsSolutionsAbout } from './components/BrandsSolutionsAbout';
+import { EnquiryAndContact } from './components/EnquiryAndContact';
+import { AdminPage } from './components/AdminPage';
+import { AccountPage } from './components/AccountPage';
+import {
+  QuoteBasketSheet,
+  ProductSpecModal,
+  LegalModal,
+  Footer,
+  MobileActionBar,
+} from './components/Overlays';
 
-import './styles/index.css';
-import './styles/components.css';
+function resolveRoute() {
+  const h = window.location.hash;
+  if (h === '#admin') return 'admin';
+  if (h === '#account') return 'account';
+  return 'site';
+}
 
-export function App() {
-  const [activeSection, setActiveSection] = useState('home');
-  const [quoteItems, setQuoteItems] = useState([]);
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
-  const [selectedProductForEnquiry, setSelectedProductForEnquiry] = useState(null);
-  const [selectedServiceForEnquiry, setSelectedServiceForEnquiry] = useState(null);
-  const [legalModalType, setLegalModalType] = useState(null);
-  const [isQuoteDrawerOpen, setIsQuoteDrawerOpen] = useState(false);
+export default function App() {
+  const [route, setRoute] = useState(resolveRoute);
+  const [storeSettings, setStoreSettings] = useState(DEFAULT_STORE_SETTINGS);
+  const [catalog, setCatalog] = useState({
+    categories: defaultCategories,
+    products: defaultProducts,
+    brands: defaultBrands,
+    categoriesSeeded: false,
+    productsSeeded: false,
+    brandsSeeded: false,
+  });
+  const [currentUser, setCurrentUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [lang, setLang] = useState('en');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [basket, setBasket] = useState([]);
+  const [basketOpen, setBasketOpen] = useState(false);
+  const [viewingProduct, setViewingProduct] = useState(null);
+  const [legalType, setLegalType] = useState(null);
+  const [prefill, setPrefill] = useState(null);
 
-  const scrollToSection = (id) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+  useEffect(() => {
+    const syncHash = () => setRoute(resolveRoute());
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+
+  useEffect(() => subscribeStoreSettings(setStoreSettings), []);
+  useEffect(() => subscribeCatalog(setCatalog), []);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) return undefined;
+    return onAuthStateChanged(auth, async (u) => {
+      setCurrentUser(u);
+      if (u) {
+        const [prof, adminOk] = await Promise.all([
+          getUserProfile(u.uid),
+          checkAdminAccess(u.uid),
+        ]);
+        setUserProfile(prof);
+        setIsAdminUser(adminOk);
+      } else {
+        setUserProfile(null);
+        setIsAdminUser(false);
+      }
+    });
+  }, []);
+
+  const openAdmin = () => {
+    window.location.hash = 'admin';
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const handleAddToQuoteList = (product) => {
-    setQuoteItems((prev) => {
-      const exists = prev.some((item) => item.id === product.id);
-      if (exists) {
-        return prev.filter((item) => item.id !== product.id);
-      }
-      return [...prev, product];
+  const openAccount = () => {
+    window.location.hash = 'account';
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const backToSite = () => {
+    window.location.hash = '';
+    setRoute('site');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  if (route === 'admin') {
+    return <AdminPage storeSettings={storeSettings} catalog={catalog} onBack={backToSite} />;
+  }
+
+  if (route === 'account') {
+    return (
+      <AccountPage
+        user={currentUser}
+        userProfile={userProfile}
+        isAdminUser={isAdminUser}
+        onOpenAdmin={openAdmin}
+        onProfileUpdated={setUserProfile}
+        onBack={backToSite}
+        onStartEnquiry={() => {
+          window.location.hash = '';
+          setRoute('site');
+          window.setTimeout(() => {
+            const el = document.getElementById('enquiry');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }, 50);
+        }}
+      />
+    );
+  }
+
+  const t = copy[lang];
+
+  const navigate = (id) => {
+    if (id === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const toggleBasket = (product) => {
+    setBasket((prev) =>
+      prev.some((i) => i.id === product.id)
+        ? prev.filter((i) => i.id !== product.id)
+        : [...prev, product]
+    );
+  };
+
+  const loadIntoEnquiry = (payload) => {
+    setPrefill({ ...payload, nonce: Date.now() });
+    navigate('enquiry');
+  };
+
+  const proceedFromBasket = () => {
+    const lines = basket.map((i, idx) => `${idx + 1}. ${i.name} (${i.brand})`);
+    loadIntoEnquiry({
+      requirement: `Multiple items (${basket.length})`,
+      message: lines.join('\n'),
     });
   };
 
-  const handleRemoveQuoteItem = (productId) => {
-    setQuoteItems((prev) => prev.filter((item) => item.id !== productId));
-  };
-
-  const handleSelectCategory = (categoryId) => {
-    setSelectedCategoryFilter(categoryId);
-    scrollToSection('products');
-  };
-
-  const handleEnquireProduct = (product) => {
-    setSelectedProductForEnquiry(product);
-    setSelectedServiceForEnquiry(null);
-    scrollToSection('enquiry');
-  };
-
-  const handleEnquireService = (serviceTitle) => {
-    setSelectedServiceForEnquiry(serviceTitle);
-    setSelectedProductForEnquiry(null);
-    scrollToSection('enquiry');
-  };
-
-  const handleProceedToEnquiryFromDrawer = () => {
-    if (quoteItems.length > 0) {
-      const itemNames = quoteItems.map((i) => i.name).join(', ');
-      setSelectedProductForEnquiry({
-        name: `Selected Bulk Quote Items (${quoteItems.length})`,
-        category: 'Multiple Categories',
-        brand: 'Multiple Brands',
-        shortDesc: itemNames
-      });
-    }
-    scrollToSection('enquiry');
-  };
-
   return (
-    <div className="app-root">
-      <SeoManager />
-      
-      <TopHeader
-        onOpenEnquiry={() => scrollToSection('enquiry')}
-      />
-      
-      <Navbar
-        activeSection={activeSection}
-        quoteItemsCount={quoteItems.length}
-        onOpenQuoteDrawer={() => setIsQuoteDrawerOpen(true)}
+    <div lang={lang}>
+      <SeoSchema storeSettings={storeSettings} />
+
+      <Header
+        t={t}
+        lang={lang}
+        onToggleLang={setLang}
+        basketCount={basket.length}
+        onOpenBasket={() => setBasketOpen(true)}
+        onNavigate={navigate}
+        currentUser={currentUser}
+        isAdminUser={isAdminUser}
+        onOpenAccount={openAccount}
+        onOpenAdmin={openAdmin}
       />
 
-      <main>
-        <Hero
-          onExploreClick={() => scrollToSection('products')}
-          onContactClick={() => scrollToSection('contact')}
+      <main id="main-content">
+        <Hero t={t} onNavigate={navigate} />
+
+        <CatalogSection
+          t={t}
+          categories={catalog.categories}
+          brands={catalog.brands}
+          products={catalog.products}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          basket={basket}
+          onToggleBasket={toggleBasket}
+          onViewProduct={setViewingProduct}
         />
-        <TrustBar />
-        <About onLearnMoreClick={() => scrollToSection('products')} />
-        <Categories onSelectCategory={handleSelectCategory} />
-        <Brands onBrandSelect={() => scrollToSection('products')} />
-        <FeaturedProducts
-          selectedCategoryFilter={selectedCategoryFilter}
-          onEnquireProduct={handleEnquireProduct}
-          onAddToQuoteList={handleAddToQuoteList}
-          quoteItems={quoteItems}
+
+        <ChecklistPlanner t={t} onLoadChecklist={loadIntoEnquiry} />
+
+        <BrandsSolutionsAbout t={t} brands={catalog.brands} onNavigate={navigate} />
+
+        <EnquiryAndContact
+          t={t}
+          brands={catalog.brands}
+          prefill={prefill}
+          storeSettings={storeSettings}
+          currentUser={currentUser}
+          userProfile={userProfile}
         />
-        <WhyChooseUs />
-        <Services onEnquireService={handleEnquireService} />
-        <ProductEnquiry
-          selectedProductForEnquiry={selectedProductForEnquiry}
-          selectedServiceForEnquiry={selectedServiceForEnquiry}
-        />
-        <FAQ />
-        <Contact />
       </main>
 
-      <Footer onOpenLegal={(type) => setLegalModalType(type)} />
-      <FloatingMobileCTA onOpenEnquiry={() => scrollToSection('enquiry')} />
-
-      {/* Modals & Drawers */}
-      <LegalModal
-        type={legalModalType}
-        onClose={() => setLegalModalType(null)}
+      <Footer
+        t={t}
+        onNavigate={navigate}
+        onOpenLegal={setLegalType}
       />
 
-      <QuoteListDrawer
-        isOpen={isQuoteDrawerOpen}
-        onClose={() => setIsQuoteDrawerOpen(false)}
-        quoteItems={quoteItems}
-        onRemoveItem={handleRemoveQuoteItem}
-        onProceedToEnquiry={handleProceedToEnquiryFromDrawer}
+      <MobileActionBar t={t} onNavigate={navigate} storeSettings={storeSettings} />
+
+      <QuoteBasketSheet
+        open={basketOpen}
+        onClose={() => setBasketOpen(false)}
+        basket={basket}
+        onRemove={(id) => setBasket((prev) => prev.filter((i) => i.id !== id))}
+        onProceed={proceedFromBasket}
       />
+
+      <ProductSpecModal
+        product={viewingProduct}
+        onClose={() => setViewingProduct(null)}
+        onEnquire={(product) =>
+          loadIntoEnquiry({
+            requirement: product.name,
+            brand: product.brand,
+            message: `Please share current availability and quotation for ${product.name} (${product.category}).`,
+          })
+        }
+      />
+
+      <LegalModal type={legalType} onClose={() => setLegalType(null)} />
     </div>
   );
 }
-
-export default App;

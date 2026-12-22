@@ -1,75 +1,68 @@
 import React from 'react';
-import { ArrowRight, PhoneCall, ShieldCheck, CheckCircle2 } from 'lucide-react';
-import { businessInfo } from '../data/businessInfo';
+import { ArrowRight, ShieldCheck, Package, Headphones, CheckCircle2 } from 'lucide-react';
 
-export const Hero = ({ onExploreClick, onContactClick }) => {
+const trustIcons = [ShieldCheck, Package, Headphones, CheckCircle2];
+
+export function Hero({ t, onNavigate }) {
   return (
-    <section id="home" className="hero-section">
-      <div className="container">
-        <div className="hero-grid">
-          <div>
-            <div className="hero-badge">
-              <ShieldCheck size={16} />
-              <span>Multi-Brand Electrical Supplier</span>
-            </div>
+    <>
+      <section id="home" className="hero">
+        <div className="container hero__grid">
+          <div className="hero__copy">
+            <span className="eyebrow eyebrow--on-dark">{t.hero.eyebrow}</span>
+            <h1 className="hero__title">{t.hero.title}</h1>
+            <p className="hero__lede">{t.hero.lede}</p>
 
-            <h1 className="hero-headline">
-              {businessInfo.tagline}
-            </h1>
-
-            <p className="hero-subtext">
-              {businessInfo.description}
-            </p>
-
-            <div className="hero-ctas">
-              <button onClick={onExploreClick} className="btn btn-primary">
-                <span>Explore Products</span>
-                <ArrowRight size={18} />
+            <div className="hero__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => onNavigate('products')}
+              >
+                <span>{t.hero.ctaPrimary}</span>
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
 
-              <button onClick={onContactClick} className="btn btn-outline" style={{ color: '#FFFFFF', borderColor: '#7B8794' }}>
-                <PhoneCall size={18} />
-                <span>Contact Us</span>
+              <button
+                type="button"
+                className="btn btn--outline-dark"
+                onClick={() => onNavigate('enquiry')}
+              >
+                <span>{t.hero.ctaSecondary}</span>
               </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: '#CBD5E1' }}>
-                <CheckCircle2 size={16} color="#D99A2B" />
-                <span>Genuine Products</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: '#CBD5E1' }}>
-                <CheckCircle2 size={16} color="#D99A2B" />
-                <span>Multiple Top Brands</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: '#CBD5E1' }}>
-                <CheckCircle2 size={16} color="#D99A2B" />
-                <span>Retail & Wholesale</span>
-              </div>
             </div>
           </div>
 
-          <div>
-            <div className="hero-visual-card">
-              <img
-                src="./images/hero-showroom.jpg"
-                alt="Samu Electricals Showroom Display of Modular Switches, Wires, LED Panels and Circuit Breakers"
-                className="hero-image"
-              />
+          <figure className="hero__figure">
+            <img
+              src="./images/hero-showroom.jpg"
+              alt="Samu Electricals showroom display of modular switches, wires, LED panels and circuit breakers"
+              className="hero__img"
+              width="640"
+              height="480"
+              fetchPriority="high"
+            />
+            <figcaption className="hero__caption">
+              <span className="hero__caption-title">{t.hero.captionTitle}</span>
+              <span className="hero__caption-sub">{t.hero.captionSub}</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
 
-              <div className="hero-floating-badge">
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#D99A2B', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <ShieldCheck size={20} color="#FFFFFF" />
-                </div>
-                <div>
-                  <p>Established Brand Variety</p>
-                  <span>Havells • Legrand • Philips • Kundan Cab</span>
-                </div>
+      <div className="trust-strip" role="region" aria-label="Highlights">
+        <div className="container trust-strip__grid">
+          {t.hero.trustItems.map((label, idx) => {
+            const Icon = trustIcons[idx % trustIcons.length];
+            return (
+              <div key={label} className="trust-strip__item">
+                <Icon size={18} className="trust-strip__icon" aria-hidden="true" />
+                <span>{label}</span>
               </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
-    </section>
+    </>
   );
-};
+}

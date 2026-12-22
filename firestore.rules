@@ -1,0 +1,545 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Samu Electricals (Cloud Firestore Standard)
+// ===============================================================
+//
+// Collection: admins
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - role: string (optional, e.g. "admin") — provisioned manually via
+//           Firebase Console / Admin SDK only; membership is determined
+//           by document existence so empty marker docs also work.
+// Access: owner read-only (self-check); all client writes denied.
+//
+// Collection: settings
+// Document ID: 'store' (all other docIds denied)
+// Fields:
+//   - phoneDisplay: string (optional, 0..40) - public formatted phone
+//   - phoneRaw: string (optional, 0..25, phone chars only) - tel: value
+//   - whatsappNumber: string (optional, 0..20, phone chars only) - wa.me digits
+//   - whatsappDisplay: string (optional, 0..40) - public formatted WhatsApp
+//   - publicEmail: string (optional, 0..120, valid email, '[Email Address]', or '') - display email
+//   - ownerEmail: string (optional, 0..120, valid email or '') - enquiry target
+//   - address: string (optional, 0..300) - showroom address
+//   - hours: string (optional, 0..120) - business hours
+//   - updatedAt: timestamp (required, == request.time via serverTimestamp())
+//   - updatedBy: string (required, == request.auth.uid)
+// Access: public read for docId == 'store' only; admin create/update; no delete.
+// Note: ownerEmail is publicly readable here because the client routes enquiries
+//       directly; split it into a private doc if moving to server-side dispatch.
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, == request.auth.uid)
+//   - name: string (required, 1..100, non-blank) - customer display name (PII)
+//   - phone: string (required, 0..20) - customer phone (PII)
+//   - email: string (required, 0..120, matches token.email if present, else valid email or '') - customer email (PII)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create & update)
+// Access: owner and admin read; owner create/update only; no client delete; no role/isAdmin fields.
+//
+// Collection: enquiries
+// Document ID: {enquiryId} (auto-ID or custom ref, 1..128 chars)
+// Fields (public create — immutable after creation):
+//   - userId: string (optional, 0..128; if non-empty on create, must equal request.auth.uid) - owning customer UID
+//   - refId: string (required, 3..32) - human-readable enquiry reference
+//   - name: string (required, 1..100, non-blank) - customer name (PII)
+//   - phone: string (required, 8..20, phone chars only) - customer phone (PII)
+//   - email: string (optional, 0..120, valid email or '') - customer email (PII)
+//   - requirement: string (required, 1..250, non-blank) - requested item/scope
+//   - brand: string (optional, 0..80) - preferred brand
+//   - quantity: string (optional, 0..80) - free-text quantity/unit estimate
+//   - message: string (optional, 0..3000) - detailed enquiry notes (PII)
+//   - createdAt: timestamp (required, == request.time via serverTimestamp())
+//   - source: string (optional, 0..40) - submission channel label
+// Fields (workflow — admin-mutable):
+//   - status: string (required; 'new' on create; 'new'|'quoted'|'completed' on update)
+//   - emailSent: bool (optional) - whether enquiry email dispatch succeeded
+//   - adminNote: string (optional, update only, 0..1000) - internal staff note
+//   - updatedAt: timestamp (required on update only, == request.time)
+// Access: public create; admin or owning signed-in user read; admin constrained update and delete.
+//
+// Collection: categories
+// Document ID: {categoryId} (1..100 chars)
+// Fields:
+//   - name: string (required, 1..80, non-blank) - category display name
+//   - summary: string (required, 0..300) - short description
+//   - image: string (required, 1..500, starts with './', '/', or 'https://') - image path/URL
+//   - imagePos: string (optional, 0..40) - CSS object-position value
+//   - sortOrder: number (required, 0..10000) - display ordering
+//   - updatedAt: timestamp (required, == request.time via serverTimestamp())
+//   - updatedBy: string (required, == request.auth.uid)
+// Access: public read; admin create/update/delete.
+//
+// Collection: products
+// Document ID: {productId} (1..100 chars)
+// Fields:
+//   - name: string (required, 1..120, non-blank) - product title
+//   - categoryId: string (required, 1..100) - parent category document ID
+//   - category: string (required, 1..80) - denormalized category name
+//   - brand: string (required, 1..80) - product brand name
+//   - image: string (required, 1..500, starts with './', '/', or 'https://') - image path/URL
+//   - desc: string (required, 0..600) - product description
+//   - specs: list (required, max 12 items) - specification highlights
+//   - sortOrder: number (required, 0..10000) - display ordering
+//   - updatedAt: timestamp (required, == request.time via serverTimestamp())
+//   - updatedBy: string (required, == request.auth.uid)
+// Access: public read; admin create/update/delete.
+//
+// Collection: brands
+// Document ID: {brandId} (1..100 chars)
+// Fields:
+//   - name: string (required, 1..80, non-blank) - brand name
+//   - focus: string (required, 0..200) - brand focus/tagline
+//   - sortOrder: number (required, 0..10000) - display ordering
+//   - updatedAt: timestamp (required, == request.time via serverTimestamp())
+//   - updatedBy: string (required, == request.auth.uid)
+// Access: public read; admin create/update/delete.
+//
+// All other collections and subcollections are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() >= minLen &&
+          data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isOptionalEmail(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() <= maxLen &&
+          (data[field].size() == 0 || isValidEmail(data[field])));
+    }
+
+    function isOptionalPublicEmail(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() <= maxLen &&
+          (data[field].size() == 0 ||
+            data[field] == '[Email Address]' ||
+            isValidEmail(data[field])));
+    }
+
+    function isOptionalPhoneChars(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() <= maxLen &&
+          (data[field].size() == 0 || data[field].matches('^[0-9+\\-\\s()]+$')));
+    }
+
+    function isServerTimestamp(value) {
+      return value is timestamp && value == request.time;
+    }
+
+    function isValidSortOrder(value) {
+      return (value is int || value is float) &&
+        value >= 0 &&
+        value <= 10000;
+    }
+
+    function isValidCatalogImage(path) {
+      return path is string &&
+        path.size() >= 1 &&
+        path.size() <= 500 &&
+        (path.matches('^\\./.*') ||
+          path.matches('^/.*') ||
+          path.matches('^https://.*'));
+    }
+
+    function isValidAuditFields(data) {
+      return isServerTimestamp(data.updatedAt) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (enforced on BOTH create and update)
+    // ===============================================================
+
+    function storeSettingsFields() {
+      return [
+        'phoneDisplay',
+        'phoneRaw',
+        'whatsappNumber',
+        'whatsappDisplay',
+        'publicEmail',
+        'ownerEmail',
+        'address',
+        'hours',
+        'updatedAt',
+        'updatedBy'
+      ];
+    }
+
+    function validStoreSettings(data) {
+      return hasOnlyAllowedFields(data, storeSettingsFields()) &&
+        hasRequiredFields(data, ['updatedAt', 'updatedBy']) &&
+        isOptionalString(data, 'phoneDisplay', 0, 40) &&
+        isOptionalPhoneChars(data, 'phoneRaw', 25) &&
+        isOptionalPhoneChars(data, 'whatsappNumber', 20) &&
+        isOptionalString(data, 'whatsappDisplay', 0, 40) &&
+        isOptionalPublicEmail(data, 'publicEmail', 120) &&
+        isOptionalEmail(data, 'ownerEmail', 120) &&
+        isOptionalString(data, 'address', 0, 300) &&
+        isOptionalString(data, 'hours', 0, 120) &&
+        isServerTimestamp(data.updatedAt) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function userProfileFields() {
+      return ['uid', 'name', 'phone', 'email', 'createdAt', 'updatedAt'];
+    }
+
+    function isValidUserEmail(email) {
+      return email is string &&
+        email.size() <= 120 &&
+        (
+          ('email' in request.auth.token &&
+            request.auth.token.email is string &&
+            request.auth.token.email.size() > 0)
+            ? email == request.auth.token.email
+            : (email.size() == 0 || isValidEmail(email))
+        );
+    }
+
+    function validUserProfile(data, isCreate) {
+      return hasOnlyAllowedFields(data, userProfileFields()) &&
+        hasRequiredFields(data, userProfileFields()) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        validStringLength(data, 'name', 1, 100) &&
+        data.name.trim().size() >= 1 &&
+        validStringLength(data, 'phone', 0, 20) &&
+        isValidUserEmail(data.email) &&
+        isServerTimestamp(data.updatedAt) &&
+        (isCreate
+          ? isServerTimestamp(data.createdAt)
+          : (areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+             data.createdAt is timestamp));
+    }
+
+    function isValidOptionalEnquiryUserId(data) {
+      return !('userId' in data) ||
+        (data.userId is string &&
+          data.userId.size() <= 128 &&
+          (data.userId.size() == 0 ||
+            (isSignedIn() && data.userId == request.auth.uid)));
+    }
+
+    function enquiryCreateFields() {
+      return [
+        'userId',
+        'refId',
+        'name',
+        'phone',
+        'email',
+        'requirement',
+        'brand',
+        'quantity',
+        'message',
+        'status',
+        'createdAt',
+        'emailSent',
+        'source'
+      ];
+    }
+
+    function enquiryAllFields() {
+      return [
+        'userId',
+        'refId',
+        'name',
+        'phone',
+        'email',
+        'requirement',
+        'brand',
+        'quantity',
+        'message',
+        'status',
+        'createdAt',
+        'emailSent',
+        'source',
+        'adminNote',
+        'updatedAt'
+      ];
+    }
+
+    function enquiryImmutableFields() {
+      return [
+        'userId',
+        'refId',
+        'name',
+        'phone',
+        'email',
+        'requirement',
+        'brand',
+        'quantity',
+        'message',
+        'createdAt',
+        'source'
+      ];
+    }
+
+    function enquiryMutableFields() {
+      return ['status', 'emailSent', 'adminNote', 'updatedAt'];
+    }
+
+    function isValidEnquiryBase(data) {
+      return hasRequiredFields(data, [
+          'refId',
+          'name',
+          'phone',
+          'requirement',
+          'status',
+          'createdAt'
+        ]) &&
+        validStringLength(data, 'refId', 3, 32) &&
+        validStringLength(data, 'name', 1, 100) &&
+        validStringLength(data, 'phone', 8, 20) &&
+        isOptionalEmail(data, 'email', 120) &&
+        validStringLength(data, 'requirement', 1, 250) &&
+        isOptionalString(data, 'brand', 0, 80) &&
+        isOptionalString(data, 'quantity', 0, 80) &&
+        isOptionalString(data, 'message', 0, 3000) &&
+        isOptionalString(data, 'userId', 0, 128) &&
+        isOptionalBool(data, 'emailSent') &&
+        isOptionalString(data, 'source', 0, 40) &&
+        data.createdAt is timestamp;
+    }
+
+    function validEnquiryCreate(data) {
+      return hasOnlyAllowedFields(data, enquiryCreateFields()) &&
+        isValidEnquiryBase(data) &&
+        isValidOptionalEnquiryUserId(data) &&
+        data.name.trim().size() >= 1 &&
+        data.requirement.trim().size() >= 1 &&
+        data.phone.matches('^[0-9+\\-\\s()]{8,20}$') &&
+        data.status is string &&
+        data.status == 'new' &&
+        isServerTimestamp(data.createdAt);
+    }
+
+    function validEnquiryUpdate(data) {
+      return hasOnlyAllowedFields(data, enquiryAllFields()) &&
+        areImmutableFieldsUnchanged(enquiryImmutableFields()) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(enquiryMutableFields()) &&
+        isValidEnquiryBase(data) &&
+        data.status is string &&
+        data.status in ['new', 'quoted', 'completed'] &&
+        isOptionalString(data, 'adminNote', 0, 1000) &&
+        'updatedAt' in data &&
+        isServerTimestamp(data.updatedAt);
+    }
+
+    function validCategory(data) {
+      return hasOnlyAllowedFields(data, [
+          'name',
+          'summary',
+          'image',
+          'imagePos',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'name',
+          'summary',
+          'image',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        validStringLength(data, 'name', 1, 80) &&
+        data.name.trim().size() >= 1 &&
+        validStringLength(data, 'summary', 0, 300) &&
+        isValidCatalogImage(data.image) &&
+        isOptionalString(data, 'imagePos', 0, 40) &&
+        isValidSortOrder(data.sortOrder) &&
+        isValidAuditFields(data);
+    }
+
+    function validProduct(data) {
+      return hasOnlyAllowedFields(data, [
+          'name',
+          'categoryId',
+          'category',
+          'brand',
+          'image',
+          'desc',
+          'specs',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'name',
+          'categoryId',
+          'category',
+          'brand',
+          'image',
+          'desc',
+          'specs',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        validStringLength(data, 'name', 1, 120) &&
+        data.name.trim().size() >= 1 &&
+        validStringLength(data, 'categoryId', 1, 100) &&
+        validStringLength(data, 'category', 1, 80) &&
+        validStringLength(data, 'brand', 1, 80) &&
+        isValidCatalogImage(data.image) &&
+        validStringLength(data, 'desc', 0, 600) &&
+        data.specs is list &&
+        data.specs.size() <= 12 &&
+        isValidSortOrder(data.sortOrder) &&
+        isValidAuditFields(data);
+    }
+
+    function validBrand(data) {
+      return hasOnlyAllowedFields(data, [
+          'name',
+          'focus',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'name',
+          'focus',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        validStringLength(data, 'name', 1, 80) &&
+        data.name.trim().size() >= 1 &&
+        validStringLength(data, 'focus', 0, 200) &&
+        isValidSortOrder(data.sortOrder) &&
+        isValidAuditFields(data);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Admin membership markers: self-read only, zero client writes.
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // Customer profiles (PII — owner or admin read; owner create/update; no delete).
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) &&
+        validUserProfile(request.resource.data, true);
+      allow update: if isOwner(uid) &&
+        validUserProfile(request.resource.data, false);
+      allow delete: if false;
+    }
+
+    // Public showroom contact info ('store' doc only).
+    match /settings/{docId} {
+      allow read: if docId == 'store';
+      allow create, update: if isAdmin() &&
+        docId == 'store' &&
+        validStoreSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Customer quotation enquiries (PII — admin or owning user read; admin manage).
+    match /enquiries/{enquiryId} {
+      allow create: if enquiryId.size() <= 128 &&
+        validEnquiryCreate(request.resource.data);
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() &&
+        validEnquiryUpdate(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public catalog categories (admin-managed).
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        categoryId.size() <= 100 &&
+        validCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public catalog products (admin-managed).
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        productId.size() <= 100 &&
+        validProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public catalog brands (admin-managed).
+    match /brands/{brandId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        brandId.size() <= 100 &&
+        validBrand(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny everything else (including all subcollections).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
