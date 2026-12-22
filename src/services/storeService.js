@@ -237,9 +237,13 @@ export async function dispatchQuotationEmail(entry, recipientEmail) {
     return { ok: false, reason: 'missing-email' };
   }
 
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+
   try {
     const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(email)}`, {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         _subject: `Quotation ${entry.refId} from ${entry.name} — ${siteConfig.businessName}`,
@@ -261,6 +265,8 @@ export async function dispatchQuotationEmail(entry, recipientEmail) {
     return { ok, reason: ok ? 'sent' : 'pending-activation', raw: data.message || '' };
   } catch {
     return { ok: false, reason: 'network-error' };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 
