@@ -24,6 +24,10 @@ export const DEFAULT_STORE_SETTINGS = {
   ownerEmail: siteConfig.ownerEmail,
   address: siteConfig.address.formatted,
   hours: siteConfig.hours,
+  heroImage: siteConfig.heroImage,
+  aboutImage: siteConfig.aboutImage,
+  privacyPolicy: siteConfig.privacyPolicy,
+  termsConditions: siteConfig.termsConditions,
 };
 
 export function normalizeStoreSettings(data = {}) {
@@ -36,6 +40,10 @@ export function normalizeStoreSettings(data = {}) {
     ownerEmail: (data.ownerEmail ?? '').trim(),
     address: (data.address ?? DEFAULT_STORE_SETTINGS.address).trim() || DEFAULT_STORE_SETTINGS.address,
     hours: (data.hours ?? DEFAULT_STORE_SETTINGS.hours).trim() || DEFAULT_STORE_SETTINGS.hours,
+    heroImage: (data.heroImage ?? DEFAULT_STORE_SETTINGS.heroImage).trim() || DEFAULT_STORE_SETTINGS.heroImage,
+    aboutImage: (data.aboutImage ?? DEFAULT_STORE_SETTINGS.aboutImage).trim() || DEFAULT_STORE_SETTINGS.aboutImage,
+    privacyPolicy: (data.privacyPolicy ?? DEFAULT_STORE_SETTINGS.privacyPolicy).trim() || DEFAULT_STORE_SETTINGS.privacyPolicy,
+    termsConditions: (data.termsConditions ?? DEFAULT_STORE_SETTINGS.termsConditions).trim() || DEFAULT_STORE_SETTINGS.termsConditions,
   };
 }
 
@@ -73,6 +81,16 @@ export async function saveStoreSettings(settings, uid) {
       ownerEmail: settings.ownerEmail.trim().slice(0, 120),
       address: settings.address.trim().slice(0, 300),
       hours: settings.hours.trim().slice(0, 120),
+      heroImage: (() => {
+        const v = (settings.heroImage || DEFAULT_STORE_SETTINGS.heroImage).trim();
+        return v.startsWith('data:image/') ? v.slice(0, 350000) : v.slice(0, 500);
+      })(),
+      aboutImage: (() => {
+        const v = (settings.aboutImage || DEFAULT_STORE_SETTINGS.aboutImage).trim();
+        return v.startsWith('data:image/') ? v.slice(0, 350000) : v.slice(0, 500);
+      })(),
+      privacyPolicy: (settings.privacyPolicy ?? DEFAULT_STORE_SETTINGS.privacyPolicy).trim().slice(0, 6000),
+      termsConditions: (settings.termsConditions ?? DEFAULT_STORE_SETTINGS.termsConditions).trim().slice(0, 6000),
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     },

@@ -30,7 +30,7 @@ export function ChecklistPlanner({ t, onLoadChecklist }) {
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t.planner.eyebrow}</span>
-          <h2 className="section-title">{t.planner.title}</h2>
+          <h1 className="section-title">{t.planner.title}</h1>
           <p className="section-lede">{t.planner.lede}</p>
         </div>
 

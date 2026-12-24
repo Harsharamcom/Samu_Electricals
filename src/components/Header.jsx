@@ -27,6 +27,7 @@ export function Header({
   onToggleLang,
   basketCount,
   onOpenBasket,
+  activeRoute,
   onNavigate,
   currentUser,
   isAdminUser,
@@ -48,7 +49,6 @@ export function Header({
     { id: 'planner', label: t.nav.planner },
     { id: 'brands', label: t.nav.brands },
     { id: 'services', label: t.nav.services },
-    { id: 'about', label: t.nav.about },
     { id: 'contact', label: t.nav.contact },
   ];
 
@@ -86,7 +86,8 @@ export function Header({
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="nav-links__btn"
+                    className={`nav-links__btn ${activeRoute === item.id ? 'nav-links__btn--active' : ''}`}
+                    aria-current={activeRoute === item.id ? 'page' : undefined}
                     onClick={() => handleLink(item.id)}
                   >
                     {item.label}
@@ -174,9 +175,16 @@ export function Header({
             </div>
 
             <ul className="drawer-links">
-              {links.map((item) => (
+              {[
+                { id: 'home', label: t.nav.home },
+                ...links,
+              ].map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => handleLink(item.id)}>
+                  <button
+                    type="button"
+                    aria-current={activeRoute === item.id ? 'page' : undefined}
+                    onClick={() => handleLink(item.id)}
+                  >
                     <span>{item.label}</span>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>

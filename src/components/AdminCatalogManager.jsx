@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Plus, Pencil, Trash2, Save, X, CheckCircle2, Database } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus, Pencil, Trash2, Save, X, CheckCircle2, Database, Image as ImageIcon, Upload } from 'lucide-react';
 import {
   PRESET_IMAGES,
   isValidImageUrl,
+  compressImageFile,
   seedDefaultCollection,
   saveCategory,
   deleteCategory,
@@ -11,45 +12,164 @@ import {
   saveBrand,
   deleteBrand,
 } from '../services/catalogService';
+import { saveStoreSettings } from '../services/storeService';
 
 function ImagePickerRow({ value, onChange, inputId }) {
+  const [imgError, setImgError] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadNote, setUploadNote] = useState('');
+  const [uploadErr, setUploadErr] = useState('');
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [value]);
+
+  const valid = isValidImageUrl(value);
+  const isDataUrl = String(value || '').startsWith('data:image/');
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadErr('');
+    setUploadNote('');
+    setUploading(true);
+    try {
+      const { dataUrl, sizeKb } = await compressImageFile(file);
+      onChange(dataUrl);
+      setUploadNote(`Uploaded · ${file.name} (${sizeKb} KB)`);
+    } catch (err) {
+      setUploadErr(err?.message || 'Could not upload this image.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <input
-        id={inputId}
-        type="text"
-        className="field-input"
-        placeholder="./images/wires-cables.jpg or https://..."
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <div className="option-wrap">
-        {PRESET_IMAGES.map((img) => (
-          <button
-            key={img.url}
-            type="button"
-            className="chip"
-            aria-pressed={value === img.url}
-            onClick={() => onChange(img.url)}
-          >
-            {img.label}
-          </button>
-        ))}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div
+          style={{
+            width: '104px',
+            height: '72px',
+            borderRadius: '8px',
+            border: '1px solid var(--color-line)',
+            backgroundColor: 'var(--color-paper-2)',
+            overflow: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            color: 'var(--color-muted)',
+            fontSize: '0.72rem',
+            textAlign: 'center',
+          }}
+        >
+          {valid && !imgError ? (
+            <img
+              src={value}
+              alt="Preview"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              onError={() => setImgError(true)}
+            />
+          ) : (
+            <span>No preview</span>
+          )}
+        </div>
+
+        <div style={{ flex: 1, minWidth: '200px', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+            />
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Upload size={15} aria-hidden="true" />
+              <span>{uploading ? 'Processing…' : 'Upload File'}</span>
+            </button>
+            <input
+              id={inputId}
+              type="text"
+              className="field-input"
+              style={{ flex: 1, minWidth: '170px' }}
+              placeholder="./images/wires-cables.jpg or https://..."
+              value={isDataUrl ? '' : value}
+              onChange={(e) => {
+                setUploadNote('');
+                setUploadErr('');
+                onChange(e.target.value);
+              }}
+            />
+          </div>
+          {uploadNote && (
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-navy)', fontWeight: 600 }}>
+              {uploadNote} — click Save to apply live.
+            </span>
+          )}
+          {!uploadNote && isDataUrl && (
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+              Uploaded image attached (click Upload File to replace, or choose a preset below).
+            </span>
+          )}
+          {uploadErr && (
+            <span style={{ fontSize: '0.78rem', color: '#B42318', fontWeight: 600 }}>
+              {uploadErr}
+            </span>
+          )}
+          <div className="option-wrap">
+            {PRESET_IMAGES.map((img) => (
+              <button
+                key={img.url}
+                type="button"
+                className="chip"
+                aria-pressed={value === img.url}
+                onClick={() => {
+                  setUploadNote('');
+                  setUploadErr('');
+                  onChange(img.url);
+                }}
+              >
+                {img.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-export function AdminCatalogManager({ catalog, userUid }) {
-  const [subTab, setSubTab] = useState('categories'); // 'categories' | 'products' | 'brands'
+export function AdminCatalogManager({ catalog, storeSettings, userUid }) {
+  const [subTab, setSubTab] = useState('categories'); // 'categories' | 'products' | 'brands' | 'images'
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(null); // { type, id }
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const [catForm, setCatForm] = useState(null);
   const [prodForm, setProdForm] = useState(null);
   const [brandForm, setBrandForm] = useState(null);
+
+  const [siteImgs, setSiteImgs] = useState({
+    heroImage: storeSettings?.heroImage || './images/hero-showroom.jpg',
+    aboutImage: storeSettings?.aboutImage || './images/electrical-fittings.jpg',
+  });
+
+  useEffect(() => {
+    setSiteImgs({
+      heroImage: storeSettings?.heroImage || './images/hero-showroom.jpg',
+      aboutImage: storeSettings?.aboutImage || './images/electrical-fittings.jpg',
+    });
+  }, [storeSettings]);
 
   const flash = (okMsg, errMsg = '') => {
     setMsg(okMsg);
@@ -77,7 +197,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
       return;
     }
     if (!isValidImageUrl(catForm.image)) {
-      flash('', 'Image path must start with ./, /, or https://');
+      flash('', 'Upload an image file or enter a valid URL starting with ./, /, or https://');
       return;
     }
     setBusy(true);
@@ -111,7 +231,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
       return;
     }
     if (!isValidImageUrl(prodForm.image)) {
-      flash('', 'Image path must start with ./, /, or https://');
+      flash('', 'Upload an image file or enter a valid URL starting with ./, /, or https://');
       return;
     }
     const matchedCat = catalog.categories.find((c) => c.id === prodForm.categoryId);
@@ -170,6 +290,31 @@ export function AdminCatalogManager({ catalog, userUid }) {
     }
   };
 
+  const handleSaveSiteImages = async (e) => {
+    e.preventDefault();
+    flash('', '');
+    if (!isValidImageUrl(siteImgs.heroImage) || !isValidImageUrl(siteImgs.aboutImage)) {
+      flash('', 'Upload valid image files or enter URLs starting with ./, /, or https://');
+      return;
+    }
+    setBusy(true);
+    try {
+      await saveStoreSettings(
+        {
+          ...storeSettings,
+          heroImage: siteImgs.heroImage.trim(),
+          aboutImage: siteImgs.aboutImage.trim(),
+        },
+        userUid
+      );
+      flash('Site images updated live on the Home page.');
+    } catch {
+      flash('', 'Could not save site images. Check Firestore rules and connection.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDeleteItem = async (type, id) => {
     setBusy(true);
     flash('', '');
@@ -198,10 +343,12 @@ export function AdminCatalogManager({ catalog, userUid }) {
       ? catalog.categoriesSeeded
       : subTab === 'products'
       ? catalog.productsSeeded
-      : catalog.brandsSeeded;
+      : subTab === 'brands'
+      ? catalog.brandsSeeded
+      : true;
 
   return (
-    <section className="admin-panel" aria-label="Catalog management">
+    <section className="admin-panel" aria-label="Catalog and media management">
       <div className="admin-tabs" role="tablist" aria-label="Catalog sections" style={{ paddingBottom: '0.75rem' }}>
         <button
           type="button"
@@ -238,6 +385,19 @@ export function AdminCatalogManager({ catalog, userUid }) {
           }}
         >
           Brands ({catalog.brands.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="admin-tab"
+          aria-selected={subTab === 'images'}
+          onClick={() => {
+            setSubTab('images');
+            flash('', '');
+          }}
+        >
+          <ImageIcon size={15} aria-hidden="true" />
+          <span>Site Images</span>
         </button>
       </div>
 
@@ -294,7 +454,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
           {catForm && (
             <form className="quote-row-card" onSubmit={handleSaveCategory}>
               <div className="panel-head">
-                <h3>{catForm.id ? 'Edit Category' : 'New Category'}</h3>
+                <h3>{catForm.id ? 'Edit Category' : 'Add Category'}</h3>
                 <button type="button" className="btn btn--outline btn--icon" onClick={() => setCatForm(null)} aria-label="Close form">
                   <X size={18} aria-hidden="true" />
                 </button>
@@ -332,7 +492,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
                   />
                 </div>
                 <div className="form-field form-field--full">
-                  <label htmlFor="cat-image" className="form-label">Image URL / Preset *</label>
+                  <label htmlFor="cat-image" className="form-label">Category Image (URL or Preset) *</label>
                   <ImagePickerRow
                     inputId="cat-image"
                     value={catForm.image}
@@ -360,7 +520,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
                     <img
                       src={cat.image}
                       alt={cat.name}
-                      style={{ width: '52px', height: '40px', objectFit: 'cover', borderRadius: '6px' }}
+                      style={{ width: '56px', height: '42px', objectFit: 'cover', borderRadius: '6px' }}
                     />
                     <div>
                       <div className="quote-ref">{cat.name}</div>
@@ -442,7 +602,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
           {prodForm && (
             <form className="quote-row-card" onSubmit={handleSaveProduct}>
               <div className="panel-head">
-                <h3>{prodForm.id ? 'Edit Product' : 'New Product'}</h3>
+                <h3>{prodForm.id ? 'Edit Product' : 'Add Product'}</h3>
                 <button type="button" className="btn btn--outline btn--icon" onClick={() => setProdForm(null)} aria-label="Close form">
                   <X size={18} aria-hidden="true" />
                 </button>
@@ -520,7 +680,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
                   />
                 </div>
                 <div className="form-field form-field--full">
-                  <label htmlFor="prod-image" className="form-label">Image URL / Preset *</label>
+                  <label htmlFor="prod-image" className="form-label">Product Image (URL or Preset) *</label>
                   <ImagePickerRow
                     inputId="prod-image"
                     value={prodForm.image}
@@ -548,7 +708,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
                     <img
                       src={prod.image}
                       alt={prod.name}
-                      style={{ width: '52px', height: '40px', objectFit: 'cover', borderRadius: '6px' }}
+                      style={{ width: '56px', height: '42px', objectFit: 'cover', borderRadius: '6px' }}
                     />
                     <div>
                       <div className="quote-ref">{prod.name}</div>
@@ -632,7 +792,7 @@ export function AdminCatalogManager({ catalog, userUid }) {
           {brandForm && (
             <form className="quote-row-card" onSubmit={handleSaveBrand}>
               <div className="panel-head">
-                <h3>{brandForm.id ? 'Edit Brand' : 'New Brand'}</h3>
+                <h3>{brandForm.id ? 'Edit Brand' : 'Add Brand'}</h3>
                 <button type="button" className="btn btn--outline btn--icon" onClick={() => setBrandForm(null)} aria-label="Close form">
                   <X size={18} aria-hidden="true" />
                 </button>
@@ -734,6 +894,44 @@ export function AdminCatalogManager({ catalog, userUid }) {
             ))}
           </div>
         </div>
+      )}
+
+      {/* ---------------- SITE IMAGES ---------------- */}
+      {subTab === 'images' && (
+        <form onSubmit={handleSaveSiteImages} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div>
+            <h2>Home Page Images</h2>
+            <p className="field-hint" style={{ marginTop: '0.25rem' }}>
+              Edit the Hero Showroom image and About Us image here. Category and Product images are
+              edited directly inside their own tabs above.
+            </p>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="site-hero-img" className="form-label">Hero Showroom Image</label>
+            <ImagePickerRow
+              inputId="site-hero-img"
+              value={siteImgs.heroImage}
+              onChange={(heroImage) => setSiteImgs((p) => ({ ...p, heroImage }))}
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="site-about-img" className="form-label">About Us Image</label>
+            <ImagePickerRow
+              inputId="site-about-img"
+              value={siteImgs.aboutImage}
+              onChange={(aboutImage) => setSiteImgs((p) => ({ ...p, aboutImage }))}
+            />
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+              <Save size={15} aria-hidden="true" />
+              <span>{busy ? 'Saving…' : 'Save Site Images'}</span>
+            </button>
+          </div>
+        </form>
       )}
     </section>
   );

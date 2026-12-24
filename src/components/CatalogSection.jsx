@@ -47,7 +47,7 @@ export function CatalogSection({
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">{t.categories.eyebrow}</span>
-            <h2 className="section-title">{t.categories.title}</h2>
+            <h1 className="section-title">{t.categories.title}</h1>
             <p className="section-lede">{t.categories.lede}</p>
           </div>
 

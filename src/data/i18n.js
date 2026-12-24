@@ -2,6 +2,7 @@ export const copy = {
   en: {
     skip: 'Skip to content',
     nav: {
+      home: 'Home',
       products: 'Products',
       brands: 'Brands',
       planner: 'Checklist',
@@ -143,6 +144,7 @@ export const copy = {
   ta: {
     skip: 'முக்கிய பகுதிக்குச் செல்லவும்',
     nav: {
+      home: 'முகப்பு',
       products: 'பொருட்கள்',
       brands: 'பிராண்டுகள்',
       planner: 'பட்டியல்',

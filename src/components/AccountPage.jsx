@@ -66,6 +66,18 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
     );
   }, [user]);
 
+  const handleEnterFocus = (e) => {
+    if (e.key !== 'Enter') return;
+    const form = e.currentTarget.form;
+    if (!form) return;
+    const requiredInputs = Array.from(form.querySelectorAll('input[data-enter-required="true"]'));
+    const firstEmpty = requiredInputs.find((input) => !input.value.trim());
+    if (firstEmpty) {
+      e.preventDefault();
+      firstEmpty.focus();
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -273,8 +285,10 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                     type="email"
                     autoComplete="email"
                     className="field-input"
+                    data-enter-required="true"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
+                    onKeyDown={handleEnterFocus}
                   />
                 </div>
                 <div className="form-field">
@@ -285,8 +299,10 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                       type={showPw ? 'text' : 'password'}
                       autoComplete="current-password"
                       className="field-input"
+                      data-enter-required="true"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
+                      onKeyDown={handleEnterFocus}
                     />
                     <button
                       type="button"
@@ -314,8 +330,10 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                     type="text"
                     autoComplete="name"
                     className="field-input"
+                    data-enter-required="true"
                     value={signupName}
                     onChange={(e) => setSignupName(e.target.value)}
+                    onKeyDown={handleEnterFocus}
                   />
                 </div>
                 <div className="form-field">
@@ -327,6 +345,7 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                     className="field-input"
                     value={signupPhone}
                     onChange={(e) => setSignupPhone(e.target.value)}
+                    onKeyDown={handleEnterFocus}
                   />
                 </div>
                 <div className="form-field">
@@ -336,8 +355,10 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                     type="email"
                     autoComplete="email"
                     className="field-input"
+                    data-enter-required="true"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
+                    onKeyDown={handleEnterFocus}
                   />
                 </div>
                 <div className="form-field">
@@ -348,8 +369,10 @@ export function AccountPage({ user, userProfile, isAdminUser, onOpenAdmin, onPro
                       type={showPw ? 'text' : 'password'}
                       autoComplete="new-password"
                       className="field-input"
+                      data-enter-required="true"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
+                      onKeyDown={handleEnterFocus}
                     />
                     <button
                       type="button"

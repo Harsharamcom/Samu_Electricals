@@ -119,9 +119,12 @@ export function ProductSpecModal({ product, onClose, onEnquire }) {
   );
 }
 
-export function LegalModal({ type, onClose }) {
+export function LegalModal({ type, storeSettings, onClose }) {
   if (!type) return null;
   const isPrivacy = type === 'privacy';
+  const bodyText = isPrivacy
+    ? storeSettings?.privacyPolicy || siteConfig.privacyPolicy
+    : storeSettings?.termsConditions || siteConfig.termsConditions;
 
   return (
     <div
@@ -138,11 +141,7 @@ export function LegalModal({ type, onClose }) {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <p>
-          {isPrivacy
-            ? 'Information submitted through the enquiry form is kept private and used only to respond to your product quotation request. Enquiries are never published publicly on this website.'
-            : 'Product categories, brands, and checklist suggestions shown on this website are for enquiry reference only. Final stock availability, specifications, warranties, and pricing are confirmed directly by Samu Electricals.'}
-        </p>
+        <p style={{ whiteSpace: 'pre-line' }}>{bodyText}</p>
         <div className="form-actions">
           <button type="button" className="btn btn--outline" onClick={onClose}>
             Close
@@ -163,11 +162,20 @@ export function Footer({ t, onNavigate, onOpenLegal }) {
         <div className="site-footer__meta">
           <span>© 2026 {siteConfig.businessName}. All Rights Reserved.</span>
           <div className="site-footer__links">
+            <button type="button" className="site-footer__link" onClick={() => onNavigate('home')}>
+              Home
+            </button>
             <button type="button" className="site-footer__link" onClick={() => onNavigate('products')}>
               {t.nav.products}
             </button>
+            <button type="button" className="site-footer__link" onClick={() => onNavigate('planner')}>
+              {t.nav.planner}
+            </button>
             <button type="button" className="site-footer__link" onClick={() => onNavigate('brands')}>
               {t.nav.brands}
+            </button>
+            <button type="button" className="site-footer__link" onClick={() => onNavigate('services')}>
+              {t.nav.services}
             </button>
             <button type="button" className="site-footer__link" onClick={() => onNavigate('contact')}>
               {t.nav.contact}

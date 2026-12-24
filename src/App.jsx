@@ -19,8 +19,13 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { CatalogSection } from './components/CatalogSection';
 import { ChecklistPlanner } from './components/ChecklistPlanner';
-import { BrandsSolutionsAbout } from './components/BrandsSolutionsAbout';
-import { EnquiryAndContact } from './components/EnquiryAndContact';
+import {
+  BrandsSection,
+  ServicesSection,
+  AboutSection,
+  FaqSection,
+} from './components/BrandsSolutionsAbout';
+import { EnquirySection, ContactSection } from './components/EnquiryAndContact';
 import { AdminPage } from './components/AdminPage';
 import { AccountPage } from './components/AccountPage';
 import {
@@ -31,11 +36,22 @@ import {
   MobileActionBar,
 } from './components/Overlays';
 
+const VALID_PAGES = new Set([
+  'home',
+  'products',
+  'planner',
+  'brands',
+  'services',
+  'enquiry',
+  'account',
+  'admin',
+]);
+
 function resolveRoute() {
-  const h = window.location.hash;
-  if (h === '#admin') return 'admin';
-  if (h === '#account') return 'account';
-  return 'site';
+  const raw = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+  if (!raw || raw === 'about' || raw === 'faq' || raw === 'contact') return 'home';
+  if (raw === 'catalogue') return 'products';
+  return VALID_PAGES.has(raw) ? raw : 'home';
 }
 
 export default function App() {
@@ -87,24 +103,35 @@ export default function App() {
     });
   }, []);
 
-  const openAdmin = () => {
-    window.location.hash = 'admin';
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
-
-  const openAccount = () => {
-    window.location.hash = 'account';
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
-
-  const backToSite = () => {
-    window.location.hash = '';
-    setRoute('site');
+  const navigate = (target) => {
+    if (target === 'contact' || target === 'about' || target === 'faq') {
+      window.location.hash = target;
+      setRoute('home');
+      window.setTimeout(() => {
+        const el = document.getElementById(target);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    if (target === 'home') {
+      window.location.hash = '';
+      setRoute('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.location.hash = target;
+    setRoute(target);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   if (route === 'admin') {
-    return <AdminPage storeSettings={storeSettings} catalog={catalog} onBack={backToSite} />;
+    return (
+      <AdminPage
+        storeSettings={storeSettings}
+        catalog={catalog}
+        onBack={() => navigate('home')}
+      />
+    );
   }
 
   if (route === 'account') {
@@ -113,31 +140,15 @@ export default function App() {
         user={currentUser}
         userProfile={userProfile}
         isAdminUser={isAdminUser}
-        onOpenAdmin={openAdmin}
+        onOpenAdmin={() => navigate('admin')}
         onProfileUpdated={setUserProfile}
-        onBack={backToSite}
-        onStartEnquiry={() => {
-          window.location.hash = '';
-          setRoute('site');
-          window.setTimeout(() => {
-            const el = document.getElementById('enquiry');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }, 50);
-        }}
+        onBack={() => navigate('home')}
+        onStartEnquiry={() => navigate('enquiry')}
       />
     );
   }
 
   const t = copy[lang];
-
-  const navigate = (id) => {
-    if (id === 'home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
 
   const toggleBasket = (product) => {
     setBasket((prev) =>
@@ -170,47 +181,59 @@ export default function App() {
         onToggleLang={setLang}
         basketCount={basket.length}
         onOpenBasket={() => setBasketOpen(true)}
+        activeRoute={route}
         onNavigate={navigate}
         currentUser={currentUser}
         isAdminUser={isAdminUser}
-        onOpenAccount={openAccount}
-        onOpenAdmin={openAdmin}
+        onOpenAccount={() => navigate('account')}
+        onOpenAdmin={() => navigate('admin')}
       />
 
       <main id="main-content">
-        <Hero t={t} onNavigate={navigate} />
+        {route === 'home' && (
+          <>
+            <Hero t={t} storeSettings={storeSettings} onNavigate={navigate} />
+            <AboutSection t={t} storeSettings={storeSettings} onNavigate={navigate} />
+            <FaqSection t={t} />
+            <ContactSection t={t} storeSettings={storeSettings} />
+          </>
+        )}
 
-        <CatalogSection
-          t={t}
-          categories={catalog.categories}
-          brands={catalog.brands}
-          products={catalog.products}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          basket={basket}
-          onToggleBasket={toggleBasket}
-          onViewProduct={setViewingProduct}
-        />
+        {route === 'products' && (
+          <CatalogSection
+            t={t}
+            categories={catalog.categories}
+            brands={catalog.brands}
+            products={catalog.products}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            basket={basket}
+            onToggleBasket={toggleBasket}
+            onViewProduct={setViewingProduct}
+          />
+        )}
 
-        <ChecklistPlanner t={t} onLoadChecklist={loadIntoEnquiry} />
+        {route === 'planner' && (
+          <ChecklistPlanner t={t} onLoadChecklist={loadIntoEnquiry} />
+        )}
 
-        <BrandsSolutionsAbout t={t} brands={catalog.brands} onNavigate={navigate} />
+        {route === 'brands' && <BrandsSection t={t} brands={catalog.brands} />}
 
-        <EnquiryAndContact
-          t={t}
-          brands={catalog.brands}
-          prefill={prefill}
-          storeSettings={storeSettings}
-          currentUser={currentUser}
-          userProfile={userProfile}
-        />
+        {route === 'services' && <ServicesSection t={t} />}
+
+        {route === 'enquiry' && (
+          <EnquirySection
+            t={t}
+            brands={catalog.brands}
+            prefill={prefill}
+            storeSettings={storeSettings}
+            currentUser={currentUser}
+            userProfile={userProfile}
+          />
+        )}
       </main>
 
-      <Footer
-        t={t}
-        onNavigate={navigate}
-        onOpenLegal={setLegalType}
-      />
+      <Footer t={t} onNavigate={navigate} onOpenLegal={setLegalType} />
 
       <MobileActionBar t={t} onNavigate={navigate} storeSettings={storeSettings} />
 
@@ -234,7 +257,11 @@ export default function App() {
         }
       />
 
-      <LegalModal type={legalType} onClose={() => setLegalType(null)} />
+      <LegalModal
+        type={legalType}
+        storeSettings={storeSettings}
+        onClose={() => setLegalType(null)}
+      />
     </div>
   );
 }

@@ -35,9 +35,73 @@ export function slugifyId(text) {
   return cleaned || `item-${Date.now().toString(36)}`;
 }
 
+const DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_DATA_IMAGE_CHARS = 350000;
+
 export function isValidImageUrl(url) {
   const s = String(url || '').trim();
-  return s.startsWith('./') || s.startsWith('/') || s.startsWith('https://');
+  if (!s) return false;
+  if (s.startsWith('data:image/')) {
+    return s.length <= MAX_DATA_IMAGE_CHARS && DATA_IMAGE_RE.test(s);
+  }
+  return s.length <= 500 && (s.startsWith('./') || s.startsWith('/') || s.startsWith('https://'));
+}
+
+export function normalizeImageValue(url) {
+  const s = String(url || '').trim();
+  if (s.startsWith('data:image/')) {
+    return s.slice(0, MAX_DATA_IMAGE_CHARS);
+  }
+  return s.slice(0, 500);
+}
+
+export async function compressImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    throw new Error('Please select a valid image file (JPG, PNG, WebP, or GIF).');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Image is too large (max 15 MB).');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not read the selected image file.'));
+      el.src = objectUrl;
+    });
+
+    const render = (maxDim, quality) => {
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+
+    let dataUrl = render(900, 0.78);
+    if (dataUrl.length > 220000) {
+      dataUrl = render(720, 0.65);
+    }
+    if (dataUrl.length > MAX_DATA_IMAGE_CHARS) {
+      dataUrl = render(560, 0.52);
+    }
+    if (dataUrl.length > MAX_DATA_IMAGE_CHARS) {
+      throw new Error('Image could not be compressed small enough. Please choose a simpler photo.');
+    }
+
+    const sizeKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+    return { dataUrl, sizeKb };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function makeDefaultBrandId(name) {
@@ -169,7 +233,7 @@ export async function saveCategory(item, uid) {
   await setDoc(doc(db, 'categories', id), {
     name: item.name.trim().slice(0, 80),
     summary: (item.summary || '').trim().slice(0, 300),
-    image: item.image.trim().slice(0, 500),
+    image: normalizeImageValue(item.image),
     imagePos: (item.imagePos || 'center').trim().slice(0, 40),
     sortOrder: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : 1,
     updatedAt: serverTimestamp(),
@@ -192,7 +256,7 @@ export async function saveProduct(item, uid) {
     categoryId: item.categoryId.trim().slice(0, 100),
     category: item.category.trim().slice(0, 80),
     brand: item.brand.trim().slice(0, 80),
-    image: item.image.trim().slice(0, 500),
+    image: normalizeImageValue(item.image),
     desc: (item.desc || '').trim().slice(0, 600),
     specs: specsList,
     sortOrder: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : 1,

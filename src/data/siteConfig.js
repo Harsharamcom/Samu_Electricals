@@ -26,6 +26,12 @@ export const siteConfig = {
   },
 
   hours: '[Business Hours]',
+  heroImage: './images/hero-showroom.jpg',
+  aboutImage: './images/electrical-fittings.jpg',
+  privacyPolicy:
+    'Information submitted through the enquiry form is kept private and used only to respond to your product quotation request. Enquiries are never published publicly on this website.',
+  termsConditions:
+    'Product categories, brands, and checklist suggestions shown on this website are for enquiry reference only. Final stock availability, specifications, warranties, and pricing are confirmed directly by Samu Electricals.',
 
   mapEmbedUrl:
     'https://www.google.com/maps/embed?pb=!4v1788355171854!6m8!1m7!1snVrNA8ud5VT64x33JzeeAA!2m2!1d10.95938101486356!2d79.37815401141044!3f339.75797397795327!4f8.375463503228644!5f0.7820865974627469',

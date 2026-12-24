@@ -124,6 +124,18 @@ export function AdminPage({ storeSettings, catalog, onBack }) {
     });
   }, [enquiries, search, statusFilter]);
 
+  const handleEnterFocus = (e) => {
+    if (e.key !== 'Enter') return;
+    const form = e.currentTarget.form;
+    if (!form) return;
+    const requiredInputs = Array.from(form.querySelectorAll('input[data-enter-required="true"]'));
+    const firstEmpty = requiredInputs.find((input) => !input.value.trim());
+    if (firstEmpty) {
+      e.preventDefault();
+      firstEmpty.focus();
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -351,8 +363,10 @@ VITE_FIREBASE_APP_ID=...`}
                   type="email"
                   autoComplete="email"
                   className="field-input"
+                  data-enter-required="true"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
+                  onKeyDown={handleEnterFocus}
                 />
               </div>
 
@@ -366,8 +380,10 @@ VITE_FIREBASE_APP_ID=...`}
                     type={showPw ? 'text' : 'password'}
                     autoComplete="current-password"
                     className="field-input"
+                    data-enter-required="true"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
+                    onKeyDown={handleEnterFocus}
                   />
                   <button
                     type="button"
@@ -729,7 +745,11 @@ VITE_FIREBASE_APP_ID=...`}
         )}
 
         {tab === 'catalog' && (
-          <AdminCatalogManager catalog={catalog} userUid={user.uid} />
+          <AdminCatalogManager
+            catalog={catalog}
+            storeSettings={storeSettings}
+            userUid={user.uid}
+          />
         )}
 
         {tab === 'settings' && (
@@ -876,6 +896,44 @@ VITE_FIREBASE_APP_ID=...`}
                       setSettingsForm((p) => ({ ...p, hours: e.target.value }))
                     }
                   />
+                </div>
+
+                <div className="form-field form-field--full">
+                  <label htmlFor="set-privacy" className="form-label">
+                    Privacy Policy Description
+                  </label>
+                  <textarea
+                    id="set-privacy"
+                    className="field-textarea"
+                    rows={4}
+                    maxLength={6000}
+                    value={settingsForm.privacyPolicy || ''}
+                    onChange={(e) =>
+                      setSettingsForm((p) => ({ ...p, privacyPolicy: e.target.value }))
+                    }
+                  />
+                  <span className="field-hint">
+                    Shown when visitors click Privacy Policy in the footer.
+                  </span>
+                </div>
+
+                <div className="form-field form-field--full">
+                  <label htmlFor="set-terms" className="form-label">
+                    Terms &amp; Conditions Description
+                  </label>
+                  <textarea
+                    id="set-terms"
+                    className="field-textarea"
+                    rows={4}
+                    maxLength={6000}
+                    value={settingsForm.termsConditions || ''}
+                    onChange={(e) =>
+                      setSettingsForm((p) => ({ ...p, termsConditions: e.target.value }))
+                    }
+                  />
+                  <span className="field-hint">
+                    Shown when visitors click Terms &amp; Conditions in the footer.
+                  </span>
                 </div>
               </div>
 

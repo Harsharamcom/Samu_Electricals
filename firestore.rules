@@ -23,6 +23,10 @@ rules_version = '2';
 //   - ownerEmail: string (optional, 0..120, valid email or '') - enquiry target
 //   - address: string (optional, 0..300) - showroom address
 //   - hours: string (optional, 0..120) - business hours
+//   - heroImage: string (optional, '' or 1..500 starting with './', '/', or 'https://'; or data:image/(jpeg|jpg|png|webp|gif);base64,... up to 350000) - hero image path/URL/data URL
+//   - aboutImage: string (optional, '' or 1..500 starting with './', '/', or 'https://'; or data:image/(jpeg|jpg|png|webp|gif);base64,... up to 350000) - about image path/URL/data URL
+//   - privacyPolicy: string (optional, 0..6000) - privacy policy modal content
+//   - termsConditions: string (optional, 0..6000) - terms & conditions modal content
 //   - updatedAt: timestamp (required, == request.time via serverTimestamp())
 //   - updatedBy: string (required, == request.auth.uid)
 // Access: public read for docId == 'store' only; admin create/update; no delete.
@@ -66,7 +70,7 @@ rules_version = '2';
 // Fields:
 //   - name: string (required, 1..80, non-blank) - category display name
 //   - summary: string (required, 0..300) - short description
-//   - image: string (required, 1..500, starts with './', '/', or 'https://') - image path/URL
+//   - image: string (required, 1..500 starting with './', '/', or 'https://'; or data:image/(jpeg|jpg|png|webp|gif);base64,... up to 350000) - image path/URL/data URL
 //   - imagePos: string (optional, 0..40) - CSS object-position value
 //   - sortOrder: number (required, 0..10000) - display ordering
 //   - updatedAt: timestamp (required, == request.time via serverTimestamp())
@@ -80,7 +84,7 @@ rules_version = '2';
 //   - categoryId: string (required, 1..100) - parent category document ID
 //   - category: string (required, 1..80) - denormalized category name
 //   - brand: string (required, 1..80) - product brand name
-//   - image: string (required, 1..500, starts with './', '/', or 'https://') - image path/URL
+//   - image: string (required, 1..500 starting with './', '/', or 'https://'; or data:image/(jpeg|jpg|png|webp|gif);base64,... up to 350000) - image path/URL/data URL
 //   - desc: string (required, 0..600) - product description
 //   - specs: list (required, max 12 items) - specification highlights
 //   - sortOrder: number (required, 0..10000) - display ordering
@@ -191,10 +195,18 @@ service cloud.firestore {
     function isValidCatalogImage(path) {
       return path is string &&
         path.size() >= 1 &&
-        path.size() <= 500 &&
-        (path.matches('^\\./.*') ||
-          path.matches('^/.*') ||
-          path.matches('^https://.*'));
+        ((path.size() <= 500 &&
+            (path.matches('^\\./.*') ||
+              path.matches('^/.*') ||
+              path.matches('^https://.*'))) ||
+          (path.size() <= 350000 &&
+            path.matches('^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$')));
+    }
+
+    function isOptionalCatalogImage(data, field) {
+      return !(field in data) ||
+        (data[field] is string &&
+          (data[field].size() == 0 || isValidCatalogImage(data[field])));
     }
 
     function isValidAuditFields(data) {
@@ -217,6 +229,10 @@ service cloud.firestore {
         'ownerEmail',
         'address',
         'hours',
+        'heroImage',
+        'aboutImage',
+        'privacyPolicy',
+        'termsConditions',
         'updatedAt',
         'updatedBy'
       ];
@@ -233,6 +249,10 @@ service cloud.firestore {
         isOptionalEmail(data, 'ownerEmail', 120) &&
         isOptionalString(data, 'address', 0, 300) &&
         isOptionalString(data, 'hours', 0, 120) &&
+        isOptionalCatalogImage(data, 'heroImage') &&
+        isOptionalCatalogImage(data, 'aboutImage') &&
+        isOptionalString(data, 'privacyPolicy', 0, 6000) &&
+        isOptionalString(data, 'termsConditions', 0, 6000) &&
         isServerTimestamp(data.updatedAt) &&
         data.updatedBy is string &&
         data.updatedBy == request.auth.uid;

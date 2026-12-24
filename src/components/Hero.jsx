@@ -3,7 +3,8 @@ import { ArrowRight, ShieldCheck, Package, Headphones, CheckCircle2 } from 'luci
 
 const trustIcons = [ShieldCheck, Package, Headphones, CheckCircle2];
 
-export function Hero({ t, onNavigate }) {
+export function Hero({ t, storeSettings, onNavigate }) {
+  const heroImg = storeSettings?.heroImage || './images/hero-showroom.jpg';
   return (
     <>
       <section id="home" className="hero">
@@ -35,7 +36,7 @@ export function Hero({ t, onNavigate }) {
 
           <figure className="hero__figure">
             <img
-              src="./images/hero-showroom.jpg"
+              src={heroImg}
               alt="Samu Electricals showroom display of modular switches, wires, LED panels and circuit breakers"
               className="hero__img"
               width="640"
