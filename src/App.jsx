@@ -5,6 +5,7 @@ import { auth, isFirebaseConfigured } from './services/firebase';
 import {
   DEFAULT_STORE_SETTINGS,
   subscribeStoreSettings,
+  subscribeUserEnquiries,
   getUserProfile,
   checkAdminAccess,
 } from './services/storeService';
@@ -71,6 +72,7 @@ export default function App() {
   const [lang, setLang] = useState('en');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [basket, setBasket] = useState([]);
+  const [myEnquiries, setMyEnquiries] = useState([]);
   const [basketOpen, setBasketOpen] = useState(false);
   const [viewingProduct, setViewingProduct] = useState(null);
   const [legalType, setLegalType] = useState(null);
@@ -102,6 +104,18 @@ export default function App() {
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!currentUser || !isFirebaseConfigured) {
+      setMyEnquiries([]);
+      return undefined;
+    }
+    return subscribeUserEnquiries(
+      currentUser.uid,
+      (rows) => setMyEnquiries(rows),
+      () => setMyEnquiries([])
+    );
+  }, [currentUser]);
 
   const navigate = (target) => {
     if (target === 'contact' || target === 'about' || target === 'faq') {
@@ -179,7 +193,7 @@ export default function App() {
         t={t}
         lang={lang}
         onToggleLang={setLang}
-        basketCount={basket.length}
+        basketCount={basket.length + myEnquiries.length}
         onOpenBasket={() => setBasketOpen(true)}
         activeRoute={route}
         onNavigate={navigate}
@@ -241,8 +255,13 @@ export default function App() {
         open={basketOpen}
         onClose={() => setBasketOpen(false)}
         basket={basket}
+        submittedQuotes={myEnquiries}
         onRemove={(id) => setBasket((prev) => prev.filter((i) => i.id !== id))}
         onProceed={proceedFromBasket}
+        onOpenAccount={() => {
+          setBasketOpen(false);
+          navigate('account');
+        }}
       />
 
       <ProductSpecModal

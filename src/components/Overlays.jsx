@@ -2,8 +2,17 @@ import React from 'react';
 import { X, Trash2, Check, Send, Phone, MessageSquare, ArrowRight } from 'lucide-react';
 import { siteConfig } from '../data/siteConfig';
 
-export function QuoteBasketSheet({ open, onClose, basket, onRemove, onProceed }) {
+export function QuoteBasketSheet({
+  open,
+  onClose,
+  basket,
+  submittedQuotes = [],
+  onRemove,
+  onProceed,
+  onOpenAccount,
+}) {
   if (!open) return null;
+  const totalCount = basket.length + submittedQuotes.length;
 
   return (
     <div
@@ -15,48 +24,86 @@ export function QuoteBasketSheet({ open, onClose, basket, onRemove, onProceed })
     >
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
-          <h3>Quote List ({basket.length})</h3>
+          <h3>Quote List ({totalCount})</h3>
           <button type="button" className="btn btn--outline btn--icon" aria-label="Close" onClick={onClose}>
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        {basket.length === 0 ? (
+        {totalCount === 0 ? (
           <p>Your quote list is empty. Browse products and select Enquire to add items here.</p>
         ) : (
           <>
-            <ul className="basket-list">
-              {basket.map((item) => (
-                <li key={item.id} className="basket-row">
-                  <div>
-                    <div className="basket-row__name">{item.name}</div>
-                    <div className="basket-row__meta">
-                      {item.category} · {item.brand}
-                    </div>
-                  </div>
+            {basket.length > 0 && (
+              <>
+                <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
+                  Pending Items ({basket.length})
+                </p>
+                <ul className="basket-list">
+                  {basket.map((item) => (
+                    <li key={item.id} className="basket-row">
+                      <div>
+                        <div className="basket-row__name">{item.name}</div>
+                        <div className="basket-row__meta">
+                          {item.category} · {item.brand}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--icon"
+                        aria-label={`Remove ${item.name}`}
+                        onClick={() => onRemove(item.id)}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => {
+                    onProceed();
+                    onClose();
+                  }}
+                >
+                  <span>Load Into Enquiry</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </>
+            )}
+
+            {submittedQuotes.length > 0 && (
+              <div style={{ marginTop: basket.length > 0 ? '1.25rem' : 0 }}>
+                <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
+                  Submitted Quotations ({submittedQuotes.length})
+                </p>
+                <ul className="basket-list">
+                  {submittedQuotes.map((entry) => (
+                    <li key={entry.id} className="basket-row">
+                      <div>
+                        <div className="basket-row__name">{entry.requirement}</div>
+                        <div className="basket-row__meta">
+                          {entry.refId} · {entry.timestamp} · {(entry.status || 'new').toUpperCase()}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {onOpenAccount && (
                   <button
                     type="button"
-                    className="btn btn--outline btn--icon"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => onRemove(item.id)}
+                    className="btn btn--outline"
+                    style={{ width: '100%' }}
+                    onClick={onOpenAccount}
                   >
-                    <Trash2 size={16} aria-hidden="true" />
+                    <span>View in My Account</span>
+                    <ArrowRight size={16} aria-hidden="true" />
                   </button>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => {
-                onProceed();
-                onClose();
-              }}
-            >
-              <span>Load Into Enquiry</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
